@@ -1,0 +1,16 @@
+{
+  "format": "mock-location-simulator/route",
+  "version": 1,
+  "route": {
+    "id": "4c2d9e8f-1a2b-4c3d-8e9f-0a1b2c3d4e5f",
+    "name": "Jakarta: Sudirman bike ride with stops",
+    "vehicleId": "bicycle",
+    "createdAt": "2026-01-01T09:00:00.000Z",
+    "waypoints": [
+      { "id": "b1", "name": "Bundaran HI", "lat": -6.19500, "lng": 106.82300, "pauseSeconds": 0 },
+      { "id": "b2", "name": "Dukuh Atas", "lat": -6.20090, "lng": 106.82290, "pauseSeconds": 60 },
+      { "id": "b3", "name": "Karet", "lat": -6.20810, "lng": 106.82050, "pauseSeconds": 0 },
+      { "id": "b4", "name": "Senayan roundabout", "lat": -6.22460, "lng": 106.80810, "pauseSeconds": 120 }
+    ]
+  }
+}

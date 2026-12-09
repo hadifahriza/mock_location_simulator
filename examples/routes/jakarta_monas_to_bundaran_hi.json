@@ -1,0 +1,15 @@
+{
+  "format": "mock-location-simulator/route",
+  "version": 1,
+  "route": {
+    "id": "0b6f5c1e-6d0a-4d5e-9a3b-1f2e3d4c5b6a",
+    "name": "Jakarta: Monas to Bundaran HI (car)",
+    "vehicleId": "car",
+    "createdAt": "2026-01-01T08:00:00.000Z",
+    "waypoints": [
+      { "id": "a1", "name": "Monas (Medan Merdeka Barat)", "lat": -6.17540, "lng": 106.82270, "pauseSeconds": 0 },
+      { "id": "a2", "name": "Sarinah, Jl. M.H. Thamrin", "lat": -6.18740, "lng": 106.82300, "pauseSeconds": 30 },
+      { "id": "a3", "name": "Bundaran HI", "lat": -6.19500, "lng": 106.82300, "pauseSeconds": 0 }
+    ]
+  }
+}

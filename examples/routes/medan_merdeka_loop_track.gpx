@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A recorded-style track (<trk>). Imported tracks are followed point by
+     point and the routing engine is skipped. Enable "Loop" to circle it. -->
+<gpx version="1.1" creator="Mock Location Simulator"
+     xmlns="http://www.topografix.com/GPX/1/1">
+  <trk>
+    <name>Medan Merdeka loop (track)</name>
+    <trkseg>
+      <trkpt lat="-6.1700000" lon="106.8225000"/>
+      <trkpt lat="-6.1700000" lon="106.8272000"/>
+      <trkpt lat="-6.1700000" lon="106.8320000"/>
+      <trkpt lat="-6.1755000" lon="106.8320000"/>
+      <trkpt lat="-6.1810000" lon="106.8320000"/>
+      <trkpt lat="-6.1810000" lon="106.8272000"/>
+      <trkpt lat="-6.1810000" lon="106.8225000"/>
+      <trkpt lat="-6.1755000" lon="106.8225000"/>
+      <trkpt lat="-6.1700000" lon="106.8225000"/>
+    </trkseg>
+  </trk>
+</gpx>

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A walking route as a GPX <rte>. Waypoint pauses use the app's own
+     extension namespace; other GPX tools simply ignore it. -->
+<gpx version="1.1" creator="Mock Location Simulator"
+     xmlns="http://www.topografix.com/GPX/1/1"
+     xmlns:mls="urn:mock-location-simulator:gpx:1">
+  <metadata>
+    <name>Monas park walk</name>
+    <extensions>
+      <mls:vehicle>walk</mls:vehicle>
+    </extensions>
+  </metadata>
+  <rte>
+    <name>Monas park walk</name>
+    <rtept lat="-6.1702000" lon="106.8262000"><name>North gate</name></rtept>
+    <rtept lat="-6.1754000" lon="106.8227000">
+      <name>Monas tower</name>
+      <extensions><mls:pauseSeconds>45</mls:pauseSeconds></extensions>
+    </rtept>
+    <rtept lat="-6.1808000" lon="106.8287000"><name>South-east corner</name></rtept>
+  </rte>
+</gpx>
