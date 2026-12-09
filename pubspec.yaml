@@ -1,5 +1,5 @@
 name: mock_location_simulator
-description: "A new Flutter project."
+description: "Simulates device location along user-defined multi-point routes for testing location-based features."
 publish_to: 'none'
 version: 0.1.0+1
 
@@ -15,7 +15,6 @@ dependencies:
   flutter_riverpod: ^3.5.0
   geolocator: ^14.0.1
   hive_ce: ^2.24.0
-  hive_ce_flutter: ^2.6.0
   http: ^1.6.0
   latlong2: ^0.10.1
   material_ui: ^1.1.0
@@ -33,3 +32,8 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+
+  # Sample routes ship inside the app so they can be loaded from the
+  # Saved Routes screen without copying files to the device.
+  assets:
+    - examples/routes/
