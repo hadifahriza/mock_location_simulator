@@ -10,6 +10,7 @@ import '../format.dart';
 import '../providers.dart';
 import '../widgets/map_widgets.dart';
 import '../widgets/place_search_field.dart';
+import '../widgets/routing_status.dart';
 import 'route_builder_screen.dart';
 import 'saved_routes_screen.dart';
 import 'settings_screen.dart';
@@ -328,36 +329,10 @@ class _RouteSummaryCard extends ConsumerWidget {
                 ],
               ),
               const SizedBox(height: 4),
-              if (draft.isRouting)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 6),
-                  child: LinearProgressIndicator(),
-                )
-              else if (draft.routingError != null)
-                Row(
-                  children: [
-                    Icon(
-                      Icons.error_outline,
-                      color: Theme.of(context).colorScheme.error,
-                      size: 18,
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        draft.routingError!,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
-                        ),
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: () =>
-                          ref.read(routeDraftProvider.notifier).retry(),
-                      child: const Text('Retry'),
-                    ),
-                  ],
-                )
-              else if (draft.path != null)
+              RoutingStatus(draft: draft),
+              if (!draft.isRouting &&
+                  draft.routingError == null &&
+                  draft.path != null)
                 Text(
                   '${Fmt.distance(draft.path!.distanceM)} · ~${Fmt.duration(eta!)}'
                   '${draft.totalPauseSeconds > 0 ? ' incl. ${Fmt.seconds(draft.totalPauseSeconds.toDouble())} pauses' : ''}',

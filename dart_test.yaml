@@ -1,0 +1,5 @@
+# Tags used by the test suite. Live routing tests carry the `integration`
+# tag and also skip themselves unless ROUTING_INTEGRATION=1 is set.
+tags:
+  integration:
+    timeout: 2x

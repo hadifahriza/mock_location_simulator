@@ -5,8 +5,10 @@ import '../../domain/services/routing_engine.dart';
 
 /// Connects waypoints with straight great-circle segments.
 ///
-/// Works offline and never fails, so it is also the fallback for tests and
-/// for areas with no road data (open water, private land, indoor testing).
+/// Works offline and never fails. It is used only when the user selects it
+/// in Settings (open water, private land, indoor testing) and in tests. The
+/// fallback chain never switches to it on its own, because a straight line
+/// is not a road route.
 class StraightLineRoutingEngine implements RoutingEngine {
   /// Creates the engine.
   const StraightLineRoutingEngine();
@@ -14,9 +16,11 @@ class StraightLineRoutingEngine implements RoutingEngine {
   @override
   String get id => 'straight';
 
+  /// Returns [waypoints] joined by straight lines. Never throws.
   @override
   Future<RoutedPath> route(
     List<GeoPoint> waypoints,
-    RoutingProfile profile,
-  ) async => RoutedPath.fromPoints(List.of(waypoints), source: id);
+    RoutingProfile profile, {
+    RouteOptions options = const RouteOptions(),
+  }) async => RoutedPath.fromPoints(List.of(waypoints), source: id);
 }

@@ -11,6 +11,7 @@ import '../../data/io/route_codecs.dart';
 import '../../domain/entities/geo_point.dart';
 import '../../domain/entities/sim_route.dart';
 import '../../domain/entities/vehicle.dart';
+import '../../domain/services/routing_engine.dart';
 import '../controllers/route_draft_controller.dart';
 import '../providers.dart';
 import '../widgets/map_widgets.dart';
@@ -147,8 +148,14 @@ class SavedRoutesScreen extends ConsumerWidget {
   }
 
   /// Returns the route geometry: the fixed track if present, otherwise a
-  /// (usually cached) routing result. `null` when routing fails.
-  Future<List<GeoPoint>?> _geometry(WidgetRef ref, SimRoute r) async {
+  /// (usually cached) routing result. `null` when routing fails, after
+  /// telling the user why, so a fallback export is never silent.
+  Future<List<GeoPoint>?> _geometry(
+    WidgetRef ref,
+    SimRoute r,
+    ScaffoldMessengerState messenger, {
+    required String fallbackNote,
+  }) async {
     if (r.geometry != null) return r.geometry;
     try {
       final path = await ref
@@ -158,7 +165,11 @@ class SavedRoutesScreen extends ConsumerWidget {
             Vehicles.byId(r.vehicleId).routingProfile,
           );
       return path.points;
-    } catch (_) {
+    } catch (e) {
+      final reason = e is RoutingException ? e.message.split('\n').first : '$e';
+      messenger.showSnackBar(
+        SnackBar(content: Text('Routing failed: $reason $fallbackNote')),
+      );
       return null;
     }
   }
@@ -178,11 +189,25 @@ class SavedRoutesScreen extends ConsumerWidget {
           content = RouteJsonCodec.encode(r);
           ext = 'json';
         case _Export.gpx:
-          content = GpxCodec.encode(r, geometry: await _geometry(ref, r));
+          content = GpxCodec.encode(
+            r,
+            geometry: await _geometry(
+              ref,
+              r,
+              messenger,
+              fallbackNote: 'The GPX file has waypoints but no road track.',
+            ),
+          );
           ext = 'gpx';
         case _Export.xcode:
           final geometry =
-              await _geometry(ref, r) ??
+              await _geometry(
+                ref,
+                r,
+                messenger,
+                fallbackNote:
+                    'The Xcode file joins the waypoints with straight lines.',
+              ) ??
               r.waypoints.map((w) => w.point).toList();
           content = GpxCodec.encodeForXcode(r, geometry);
           ext = 'xcode.gpx';

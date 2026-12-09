@@ -6,6 +6,7 @@ import 'package:mock_location_simulator/data/routing/straight_line_routing_engin
 import 'package:mock_location_simulator/data/storage/memory_storage.dart';
 import 'package:mock_location_simulator/domain/services/background_runner.dart';
 import 'package:mock_location_simulator/domain/services/mock_location_provider.dart';
+import 'package:mock_location_simulator/domain/services/routing_engine.dart';
 import 'package:mock_location_simulator/presentation/providers.dart';
 
 /// Records calls instead of talking to Android.
@@ -78,12 +79,15 @@ List<Override> testOverrides({
   MemorySnapshotStore? snapshots,
   FakeMockLocationProvider? mock,
   FakeBackgroundRunner? background,
+  RoutingEngine? routingEngine,
 }) => [
   routeRepositoryProvider.overrideWithValue(routes ?? MemoryRouteRepository()),
   settingsRepositoryProvider.overrideWithValue(MemorySettingsRepository()),
   snapshotStoreProvider.overrideWithValue(snapshots ?? MemorySnapshotStore()),
   routingCacheStoreProvider.overrideWithValue(MemoryRoutingCacheStore()),
-  routingEngineProvider.overrideWithValue(const StraightLineRoutingEngine()),
+  routingEngineProvider.overrideWithValue(
+    routingEngine ?? const StraightLineRoutingEngine(),
+  ),
   routingDebounceProvider.overrideWithValue(Duration.zero),
   mockLocationProvider.overrideWithValue(mock ?? FakeMockLocationProvider()),
   backgroundRunnerProvider.overrideWithValue(

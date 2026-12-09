@@ -266,8 +266,9 @@ class _CountingEngine implements RoutingEngine {
   @override
   Future<RoutedPath> route(
     List<GeoPoint> waypoints,
-    RoutingProfile profile,
-  ) async {
+    RoutingProfile profile, {
+    RouteOptions options = const RouteOptions(),
+  }) async {
     onCall();
     return RoutedPath.fromPoints(waypoints, source: 'fake');
   }

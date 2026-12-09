@@ -12,7 +12,7 @@ Mock Location Simulator is a Flutter app for developers and QA testers. You buil
 
 - **Google Maps-like map** (OpenStreetMap tiles): zoom, compass and recenter controls, your current location, tap to add waypoints, and place search with autocomplete.
 - **Multi-point routes**: add, remove and drag-and-drop reorder waypoints, with an optional pause at each one. Total distance and estimated time update as you edit.
-- **Road-following routing** through OSRM (free) or the Google Directions API, or straight lines when offline. The routing engine is behind an interface, and responses are cached to save quota.
+- **Road-following routing** through OSRM (free) or the Google Directions API, or straight lines when offline. Engines form a fallback chain with retries, every result is validated, off-road waypoints are snapped to the nearest road (and the move is shown), and stop order can be optimised. Responses are cached to save quota.
 - **Four vehicles**: walking, bicycle, motorcycle and car. Each has its own speed range and routing profile. Speed varies randomly within the range, and the vehicle slows for sharp turns and before stops.
 - **Simulation controls**: start, pause, resume, stop, playback at 0.5x, 1x or 2x, and loop. A live panel shows distance traveled, distance remaining, ETA, speed, heading and accuracy.
 - **Optional realism**: Gaussian positional jitter and accuracy noise, each of which can be switched off.
@@ -108,11 +108,20 @@ docs/                       Architecture, platform setup, algorithm
 ## Running tests
 
 ```bash
-flutter test                         # everything
-flutter test test/domain             # interpolation, distance, heading, engine
-flutter test test/presentation       # RouteBuilderScreen widget tests, controller
+flutter test                         # everything (live routing tests are skipped)
+flutter test test/domain             # interpolation, distance, heading, engine, routing rules
+flutter test test/data               # codecs, routing engines, fallback chain, cache
+flutter test test/presentation       # RouteBuilderScreen widget tests, controllers, routing feedback
 flutter analyze                      # static analysis (must be clean)
 ```
+
+Live routing tests call the public OSRM servers (about 15 requests) and only run when asked:
+
+```bash
+ROUTING_INTEGRATION=1 flutter test --tags integration
+```
+
+In PowerShell, set the variable first: `$env:ROUTING_INTEGRATION = '1'; flutter test --tags integration`.
 
 ## Troubleshooting
 
@@ -122,14 +131,25 @@ flutter analyze                      # static analysis (must be clean)
 | Simulation stops after a few minutes with the screen off | Your phone maker's battery manager is killing background apps. Set the app's battery usage to **Unrestricted** (Setup guide, step 5) and see [dontkillmyapp.com](https://dontkillmyapp.com). If the process is killed, reopening the app offers to restore the simulation. |
 | No notification while simulating | Notifications are denied (Android 13+). Allow them in the Setup guide. The simulation runs either way. |
 | Other apps still show the real location | Check that the Setup guide is all green. Some apps read `Location.isMock()` and ignore mock fixes on purpose; this is expected. |
-| "Routing server is busy" or no route | The public OSRM server is rate-limited, or no road connects the points for this profile. Retry, pick another vehicle, switch to straight lines, or use your own OSRM server. |
+| "No network connection. Check your internet connection and retry." | No routing engine could be reached. Check Wi-Fi or mobile data, then tap **Retry**. |
+| "The routing service took too long to answer." | Every engine timed out (12 s per attempt, 30 s in total). The public server may be overloaded. Tap **Retry** in a moment, or set a custom OSRM server or a Google key in Settings so there is a fallback. |
+| "The routing service is busy (rate limited)." | The public OSRM server, or your Google quota, refused the request. The app already retried with backoff. Wait a minute, then tap **Retry**. |
+| "The routing service is unavailable right now." | The server returned an error page (HTTP 5xx) or a result that failed validation, for example a walking route at car speed from a car-only custom server. Tap **Retry**, or open **Routing details** in the route builder to see each engine's answer. |
+| "No route found for cycling (walking, motor vehicles) between these waypoints." | No road usable by that vehicle connects the stops, for example across a motorway for walking, or Google has no cycling data for the country. The app shows buttons for the other vehicles; it never switches vehicle by itself. Or move the waypoints. |
+| "Waypoint N is more than 500 m from any road usable for …" | That waypoint is in a park, a lake or a building far from any usable road. The app tried 50 m, 200 m and 500 m radii. Move the waypoint, which is marked in red in the route builder. |
+| "Waypoint N has invalid coordinates …" | A latitude outside −90..90 or a longitude outside −180..180, usually from an imported file with latitude and longitude swapped. Fix the waypoint. |
+| "All waypoints are at the same place." | Waypoints closer than 5 m are merged; at least two distinct places are needed. |
+| "Moved 52 m to the nearest road" under a waypoint | Not an error. The waypoint is off-road, so the route starts, ends or passes at the nearest road point. The simulation still pauses at that stop. |
+| "Tried: OSRM public server: …; Google Directions: …" | Shown under an error: every engine the app tried, in order, and why each one failed. |
+| Route differs from another map app | The app picks the fastest route for the vehicle with OpenStreetMap data, which can differ from other providers' data and traffic models. Turn on **Optimize stop order** if the stops can be visited in any order. See [docs/ROUTING_VERIFICATION.md](docs/ROUTING_VERIFICATION.md). |
 | Fake location remains after a crash | Start and stop any simulation, or reopen the app and choose **Discard** in the restore prompt. Both remove the test providers. |
 | Gradle: `Could not close incremental caches` on Windows | The Kotlin compiler fails when the pub cache and the project are on different drives. `android/gradle.properties` already sets `kotlin.incremental=false` to avoid it. |
 | `Building assets for package:… failed` on Windows during `flutter test` | A malformed entry in your `PATH` (for example, stray quotes) breaks `vcvars64.bat`. Fix the PATH entry. This project avoids packages with native build hooks for this reason. |
 
 ## Documentation
 
-- [Architecture](docs/ARCHITECTURE.md): layers, the UI ↔ service link, data flow, and adding a routing engine
+- [Architecture](docs/ARCHITECTURE.md): layers, the UI ↔ service link, data flow, the routing fallback chain, and adding a routing engine
+- [Routing root causes](docs/ROUTING_ROOT_CAUSES.md) and [routing verification](docs/ROUTING_VERIFICATION.md)
 - [Platform setup](docs/PLATFORM_SETUP.md): Android versions and manifest, and iOS GPX workflow
 - [Simulation algorithm](docs/SIMULATION_ALGORITHM.md): interpolation, speed, jitter, heading and formulas
 - [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Code of Conduct](CODE_OF_CONDUCT.md) · [Security](SECURITY.md)

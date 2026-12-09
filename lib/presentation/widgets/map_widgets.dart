@@ -24,9 +24,11 @@ Widget osmTileLayer() => TileLayer(
   maxZoom: 19,
 );
 
-/// Required OpenStreetMap attribution.
+/// Required OpenStreetMap attribution, plus credit for the default routing
+/// service (OSRM on the FOSSGIS servers), as their usage policy asks.
 Widget osmAttribution() => SimpleAttributionLayer(
-  builder: (_) => const Text('© OpenStreetMap contributors'),
+  builder: (_) =>
+      const Text('© OpenStreetMap contributors · Routing: OSRM / FOSSGIS'),
 );
 
 /// Numbered waypoint markers: green start, red end, primary color between.

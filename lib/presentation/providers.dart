@@ -7,11 +7,11 @@ import '../data/platform/android_background_runner.dart';
 import '../data/platform/android_mock_location_provider.dart';
 import '../data/platform/device_location_service.dart';
 import '../data/routing/caching_routing_engine.dart';
-import '../data/routing/google_directions_routing_engine.dart';
-import '../data/routing/osrm_routing_engine.dart';
-import '../data/routing/straight_line_routing_engine.dart';
+import '../data/routing/fallback_routing_engine.dart';
+import '../data/routing/routing_engine_chain.dart';
 import '../data/storage/hive_storage.dart';
 import '../domain/entities/app_settings.dart';
+import '../domain/entities/routed_path.dart';
 import '../domain/entities/sim_route.dart';
 import '../domain/repositories/repositories.dart';
 import '../domain/services/background_runner.dart';
@@ -106,38 +106,47 @@ class SettingsNotifier extends Notifier<AppSettings> {
   AppSettings build() => ref.read(settingsRepositoryProvider).load();
 
   /// Applies [update] to the current settings and saves the result.
+  ///
+  /// Changing a routing setting (engine, OSRM URL, Google key) clears the
+  /// routing cache, so no route computed under the old settings is reused.
   Future<void> update(AppSettings Function(AppSettings) update) async {
+    final before = state;
     state = update(state);
     await ref.read(settingsRepositoryProvider).save(state);
+    if (before.routingEngine != state.routingEngine ||
+        before.osrmBaseUrl != state.osrmBaseUrl ||
+        before.googleApiKey != state.googleApiKey) {
+      await ref.read(routingCacheStoreProvider).clear();
+    }
   }
 }
 
-/// The routing engine selected in settings, wrapped in a cache.
+/// The app's routing entry point: a [CachingRoutingEngine] around a
+/// [FallbackRoutingEngine] over the chain from [buildRoutingChain].
 ///
-/// Only watches the routing-related fields, so toggling jitter does not
-/// rebuild the engine and re-route the draft.
+/// The UI only sees the [RoutingEngine] interface; which engine produced a
+/// route is in [RoutedPath.source], shown in the route builder's debug
+/// section. Only watches the routing-related fields, so toggling jitter does
+/// not rebuild the engine and re-route the draft.
 final routingEngineProvider = Provider<RoutingEngine>((ref) {
   final (type, osrmUrl, googleKey) = ref.watch(
     settingsProvider.select(
       (s) => (s.routingEngine, s.osrmBaseUrl, s.googleApiKey),
     ),
   );
-  final client = ref.watch(httpClientProvider);
-  final RoutingEngine inner = switch (type) {
-    RoutingEngineType.osrm => OsrmRoutingEngine(
-      client: client,
-      baseUrl: osrmUrl,
+  final chain = buildRoutingChain(
+    AppSettings(
+      routingEngine: type,
+      osrmBaseUrl: osrmUrl,
+      googleApiKey: googleKey,
     ),
-    RoutingEngineType.google => GoogleDirectionsRoutingEngine(
-      client: client,
-      apiKey: googleKey,
-    ),
-    // Nothing to cache: it is computed locally.
-    RoutingEngineType.straightLine => const StraightLineRoutingEngine(),
-  };
-  if (type == RoutingEngineType.straightLine) return inner;
+    ref.watch(httpClientProvider),
+  );
+  final engine = FallbackRoutingEngine(engines: chain);
+  // Straight lines are computed locally: nothing to cache.
+  if (type == RoutingEngineType.straightLine) return engine;
   return CachingRoutingEngine(
-    inner: inner,
+    inner: engine,
     store: ref.watch(routingCacheStoreProvider),
   );
 });

@@ -2,12 +2,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/routing/fallback_routing_engine.dart';
 import '../../domain/entities/geo_point.dart';
 import '../../domain/entities/waypoint.dart';
 import '../controllers/route_draft_controller.dart';
 import '../format.dart';
 import '../providers.dart';
 import '../widgets/map_widgets.dart';
+import '../widgets/routing_status.dart';
 import 'vehicle_selector_sheet.dart';
 
 /// Waypoint list with drag-and-drop reordering, per-waypoint pauses, and a
@@ -111,6 +113,17 @@ class _RouteBuilderScreenState extends ConsumerState<RouteBuilderScreen> {
             trailing: const Icon(Icons.chevron_right),
             onTap: () => VehicleSelectorSheet.show(context),
           ),
+          SwitchListTile(
+            key: const Key('optimizeOrderSwitch'),
+            secondary: const Icon(Icons.route_outlined),
+            title: const Text('Optimize stop order'),
+            subtitle: const Text(
+              'Reorder the stops in between for the shortest travel time. '
+              'Start and end stay fixed.',
+            ),
+            value: draft.optimizeOrder,
+            onChanged: controller.setOptimizeOrder,
+          ),
           _SummaryCard(draft: draft),
           const Divider(height: 1),
           Expanded(
@@ -181,24 +194,57 @@ class _SummaryCard extends StatelessWidget {
                 stat('Pauses', Fmt.seconds(draft.totalPauseSeconds.toDouble())),
               ],
             ),
-            if (draft.isRouting)
-              const Padding(
-                padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
-                child: LinearProgressIndicator(),
-              ),
-            if (draft.routingError != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                child: Text(
-                  draft.routingError!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-              ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: RoutingStatus(draft: draft),
+            ),
+            _RoutingDetails(draft: draft),
           ],
         ),
       ),
     );
   }
+}
+
+/// Debug view: which engine produced the route, its raw numbers, per-
+/// waypoint snapping, and every failed engine attempt.
+class _RoutingDetails extends StatelessWidget {
+  const _RoutingDetails({required this.draft});
+
+  final RouteDraft draft;
+
+  @override
+  Widget build(BuildContext context) {
+    final path = draft.path;
+    final small = Theme.of(context).textTheme.bodySmall;
+    final rows = <String>[
+      if (path != null) ...[
+        'Engine: ${_engineName(path.source)}',
+        'Engine distance: ${Fmt.distance(path.distanceM)}',
+        if (path.engineDurationS != null)
+          'Engine travel time: ${Fmt.seconds(path.engineDurationS!)}',
+        'Polyline points: ${path.points.length}',
+        for (final s in path.snaps)
+          'Waypoint ${s.waypointIndex + 1} snapped '
+              '${s.distanceM.toStringAsFixed(1)} m',
+      ],
+      for (final a in draft.routingAttempts)
+        '${describeEngine(a.engineId)} (${a.kind.name}): ${a.message}',
+    ];
+    if (rows.isEmpty) return const SizedBox.shrink();
+    return ExpansionTile(
+      key: const Key('routingDetails'),
+      dense: true,
+      title: Text('Routing details', style: small),
+      childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      expandedCrossAxisAlignment: CrossAxisAlignment.start,
+      children: [for (final r in rows) Text(r, style: small)],
+    );
+  }
+
+  static String _engineName(String source) => source.startsWith('cache:')
+      ? '${describeEngine(source.substring(6))} (cached)'
+      : describeEngine(source);
 }
 
 class _WaypointTile extends ConsumerWidget {
@@ -217,6 +263,17 @@ class _WaypointTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final controller = ref.read(routeDraftProvider.notifier);
     final scheme = Theme.of(context).colorScheme;
+    final draft = ref.watch(routeDraftProvider);
+    final snap = draft.snapFor(index);
+    final unreachable = draft.routingErrorWaypoint == index;
+    final lines = [
+      Fmt.coords(waypoint.lat, waypoint.lng),
+      if (waypoint.pauseSeconds > 0)
+        'Pause ${Fmt.seconds(waypoint.pauseSeconds.toDouble())}',
+      if (snap != null && snap.isNoticeable)
+        'Moved ${Fmt.distance(snap.distanceM)} to the nearest road',
+      if (unreachable) 'Too far from a road for this vehicle',
+    ];
     return Dismissible(
       key: ValueKey('dismiss-${waypoint.id}'),
       direction: DismissDirection.endToStart,
@@ -237,10 +294,10 @@ class _WaypointTile extends ConsumerWidget {
         ),
         title: Text(waypoint.name),
         subtitle: Text(
-          '${Fmt.coords(waypoint.lat, waypoint.lng)}'
-          '${waypoint.pauseSeconds > 0 ? '\nPause ${Fmt.seconds(waypoint.pauseSeconds.toDouble())}' : ''}',
+          lines.join('\n'),
+          style: unreachable ? TextStyle(color: scheme.error) : null,
         ),
-        isThreeLine: waypoint.pauseSeconds > 0,
+        isThreeLine: lines.length > 1,
         onTap: () => showDialog<void>(
           context: context,
           builder: (_) => _WaypointEditDialog(waypoint: waypoint),

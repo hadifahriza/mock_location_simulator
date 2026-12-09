@@ -33,10 +33,19 @@ class MemoryRoutingCacheStore implements RoutingCacheStore {
   Future<void> clear() async => _map.clear();
 }
 
-/// Decorator that caches another engine's responses to save API quota.
+/// Decorator that caches another engine's successful results to save API
+/// quota and respect public server usage limits.
 ///
-/// Routes are keyed by engine id, profile and waypoints rounded to 5 decimal
-/// places (about 1 m), so tiny coordinate differences still hit the cache.
+/// Routes are keyed by a cache format version, the inner engine id (which
+/// lists every engine of a fallback chain, including a custom server URL),
+/// the routing profile, the options, and the ordered waypoints rounded to 5
+/// decimal places (about 1 m), so tiny coordinate differences still hit the
+/// cache. Vehicles that share a profile (motorcycle and car) share entries,
+/// because they get the same route.
+///
+/// Errors are never cached: a failed request throws before anything is
+/// written. The provider also clears the store whenever routing settings
+/// change.
 class CachingRoutingEngine implements RoutingEngine {
   /// Wraps the `inner` engine, storing results in `store` for [ttl].
   CachingRoutingEngine({
@@ -54,14 +63,24 @@ class CachingRoutingEngine implements RoutingEngine {
   /// keeps the cache from growing forever with stale entries.
   final Duration ttl;
 
+  /// Bumped when the cached data changes meaning, so old entries are
+  /// ignored. v2 added snapping info and result validation.
+  static const formatVersion = 'v2';
+
   @override
   String get id => _inner.id;
 
   /// Cache key for a request. Exposed for tests.
-  String keyFor(List<GeoPoint> waypoints, RoutingProfile profile) {
+  String keyFor(
+    List<GeoPoint> waypoints,
+    RoutingProfile profile, [
+    RouteOptions options = const RouteOptions(),
+  ]) {
     final raw = [
+      formatVersion,
       _inner.id,
       profile.name,
+      options.cacheKey,
       ...waypoints.map(
         (p) => '${p.lat.toStringAsFixed(5)},${p.lng.toStringAsFixed(5)}',
       ),
@@ -69,12 +88,17 @@ class CachingRoutingEngine implements RoutingEngine {
     return sha1.convert(utf8.encode(raw)).toString();
   }
 
+  /// Returns a cached result younger than [ttl], or asks the inner engine
+  /// and caches its result. See [RoutingEngine.route].
+  ///
+  /// Failure modes: whatever the inner engine throws; nothing is cached.
   @override
   Future<RoutedPath> route(
     List<GeoPoint> waypoints,
-    RoutingProfile profile,
-  ) async {
-    final key = keyFor(waypoints, profile);
+    RoutingProfile profile, {
+    RouteOptions options = const RouteOptions(),
+  }) async {
+    final key = keyFor(waypoints, profile, options);
     final hit = _store.read(key);
     if (hit != null) {
       try {
@@ -90,7 +114,7 @@ class CachingRoutingEngine implements RoutingEngine {
         // Corrupt or old-format entry: fall through and refetch.
       }
     }
-    final path = await _inner.route(waypoints, profile);
+    final path = await _inner.route(waypoints, profile, options: options);
     await _store.write(
       key,
       jsonEncode({

@@ -140,5 +140,35 @@ abstract final class GeoMath {
     return total;
   }
 
+  /// Shortest distance in meters from [p] to the polyline [points].
+  ///
+  /// Uses a local equirectangular projection around [p] for each segment,
+  /// which is accurate to well under a meter at the sub-kilometer distances
+  /// used for route validation. Returns [double.infinity] for an empty list.
+  static double distanceToPolylineM(GeoPoint p, List<GeoPoint> points) {
+    if (points.isEmpty) return double.infinity;
+    if (points.length == 1) return distanceM(p, points.first);
+    final cosLat = math.cos(toRadians(p.lat));
+    (double, double) local(GeoPoint q) => (
+      toRadians(_wrapLng(q.lng - p.lng)) * cosLat * earthRadiusM,
+      toRadians(q.lat - p.lat) * earthRadiusM,
+    );
+    var best = double.infinity;
+    var (ax, ay) = local(points.first);
+    for (var i = 1; i < points.length; i++) {
+      final (bx, by) = local(points[i]);
+      final dx = bx - ax, dy = by - ay;
+      final len2 = dx * dx + dy * dy;
+      var t = len2 == 0 ? 0.0 : -(ax * dx + ay * dy) / len2;
+      t = t.clamp(0.0, 1.0);
+      final cx = ax + t * dx, cy = ay + t * dy;
+      final d = math.sqrt(cx * cx + cy * cy);
+      if (d < best) best = d;
+      ax = bx;
+      ay = by;
+    }
+    return best;
+  }
+
   static double _wrapLng(double lng) => ((lng + 540) % 360) - 180;
 }

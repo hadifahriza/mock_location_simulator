@@ -23,6 +23,11 @@ class RouteDraft {
     this.path,
     this.isRouting = false,
     this.routingError,
+    this.routingErrorDetails,
+    this.routingErrorKind,
+    this.routingErrorWaypoint,
+    this.routingAttempts = const [],
+    this.optimizeOrder = false,
     this.createdAt,
   });
 
@@ -48,8 +53,25 @@ class RouteDraft {
   /// Whether a routing request is in flight.
   final bool isRouting;
 
-  /// User-facing routing error, if the last request failed.
+  /// User-facing routing error, if the last request failed: one short
+  /// sentence for the map card and the route builder.
   final String? routingError;
+
+  /// Which engines were tried and why each failed, for the route builder.
+  final String? routingErrorDetails;
+
+  /// Why the last request failed, so the UI can offer the right action.
+  final RoutingFailureKind? routingErrorKind;
+
+  /// Zero-based index of the waypoint that made routing fail, if known.
+  final int? routingErrorWaypoint;
+
+  /// Every engine attempt of the last failed request, for the debug view.
+  final List<EngineAttempt> routingAttempts;
+
+  /// Whether intermediate waypoints are reordered to minimise travel time.
+  /// The first and last waypoints never move.
+  final bool optimizeOrder;
 
   /// Creation time of the saved route being edited.
   final DateTime? createdAt;
@@ -60,6 +82,13 @@ class RouteDraft {
   /// Sum of all waypoint pauses in seconds.
   int get totalPauseSeconds =>
       waypoints.fold(0, (sum, w) => sum + w.pauseSeconds);
+
+  /// Snapping info for waypoint [index] of the current path, or `null`.
+  WaypointSnap? snapFor(int index) => path?.snapFor(index);
+
+  /// Number of waypoints the engine moved noticeably to reach a road.
+  int get movedWaypointCount =>
+      path?.snaps.where((s) => s.isNoticeable).length ?? 0;
 
   /// Estimated travel time for [vehicle], or `null` without a path.
   Duration? estimateFor(Vehicle vehicle) => path == null
@@ -96,7 +125,12 @@ class RouteDraft {
     bool clearPath = false,
     bool? isRouting,
     String? routingError,
+    String? routingErrorDetails,
+    RoutingFailureKind? routingErrorKind,
+    int? routingErrorWaypoint,
+    List<EngineAttempt>? routingAttempts,
     bool clearRoutingError = false,
+    bool? optimizeOrder,
     DateTime? createdAt,
   }) => RouteDraft(
     routeId: routeId ?? this.routeId,
@@ -111,6 +145,19 @@ class RouteDraft {
     routingError: clearRoutingError
         ? null
         : (routingError ?? this.routingError),
+    routingErrorDetails: clearRoutingError
+        ? null
+        : (routingErrorDetails ?? this.routingErrorDetails),
+    routingErrorKind: clearRoutingError
+        ? null
+        : (routingErrorKind ?? this.routingErrorKind),
+    routingErrorWaypoint: clearRoutingError
+        ? null
+        : (routingErrorWaypoint ?? this.routingErrorWaypoint),
+    routingAttempts: clearRoutingError
+        ? const []
+        : (routingAttempts ?? this.routingAttempts),
+    optimizeOrder: optimizeOrder ?? this.optimizeOrder,
     createdAt: createdAt ?? this.createdAt,
   );
 }
@@ -189,6 +236,14 @@ class RouteDraftController extends Notifier<RouteDraft> {
     if (Vehicles.byId(vehicleId).routingProfile != before) _scheduleRouting();
   }
 
+  /// Turns waypoint order optimisation on or off and re-routes. When on,
+  /// the waypoint list is reordered to the order the route takes.
+  void setOptimizeOrder(bool value) {
+    if (value == state.optimizeOrder) return;
+    state = state.copyWith(optimizeOrder: value);
+    _scheduleRouting(immediate: true);
+  }
+
   /// Replaces the draft with a saved or imported [route].
   void load(SimRoute route) {
     state = RouteDraft(
@@ -206,7 +261,10 @@ class RouteDraftController extends Notifier<RouteDraft> {
   void clear() {
     _debounce?.cancel();
     _requestId++;
-    state = RouteDraft(vehicleId: state.vehicleId);
+    state = RouteDraft(
+      vehicleId: state.vehicleId,
+      optimizeOrder: state.optimizeOrder,
+    );
   }
 
   /// Retries routing after an error.
@@ -250,18 +308,55 @@ class RouteDraftController extends Notifier<RouteDraft> {
 
   Future<void> _route(int id) async {
     final engine = ref.read(routingEngineProvider);
-    final points = state.waypoints.map((w) => w.point).toList();
+    final waypoints = state.waypoints;
+    final points = waypoints.map((w) => w.point).toList();
     final profile = state.vehicle.routingProfile;
     try {
-      final path = await engine.route(points, profile);
+      final path = await engine.route(
+        points,
+        profile,
+        options: RouteOptions(optimizeOrder: state.optimizeOrder),
+      );
       if (!ref.mounted || id != _requestId) return;
-      state = state.copyWith(path: path, isRouting: false);
+      final order = path.waypointOrder;
+      if (order == null || order.length != waypoints.length) {
+        state = state.copyWith(path: path, isRouting: false);
+        return;
+      }
+      // Apply the optimised order to the list, so the list, the markers and
+      // the simulation's stops all follow the route. Snap indices are
+      // renumbered to match; the path itself is already in this order.
+      final newIndexOf = {for (var k = 0; k < order.length; k++) order[k]: k};
+      state = state.copyWith(
+        waypoints: [for (final i in order) waypoints[i]],
+        path: RoutedPath(
+          points: path.points,
+          distanceM: path.distanceM,
+          engineDurationS: path.engineDurationS,
+          source: path.source,
+          notices: path.notices,
+          snaps: [
+            for (final s in path.snaps)
+              WaypointSnap(
+                waypointIndex: newIndexOf[s.waypointIndex]!,
+                snapped: s.snapped,
+                distanceM: s.distanceM,
+              ),
+          ]..sort((a, b) => a.waypointIndex.compareTo(b.waypointIndex)),
+        ),
+        isRouting: false,
+      );
     } on RoutingException catch (e) {
       if (!ref.mounted || id != _requestId) return;
+      final lines = e.message.split('\n');
       state = state.copyWith(
         clearPath: true,
         isRouting: false,
-        routingError: e.message,
+        routingError: lines.first,
+        routingErrorDetails: lines.length > 1 ? lines.skip(1).join('\n') : null,
+        routingErrorKind: e.kind,
+        routingErrorWaypoint: e.waypointIndex,
+        routingAttempts: e.attempts,
       );
     } catch (e) {
       if (!ref.mounted || id != _requestId) return;
