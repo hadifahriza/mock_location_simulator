@@ -6,7 +6,8 @@ plugins {
 
 android {
     namespace = "com.example.mock_location_simulator"
-    compileSdk = flutter.compileSdkVersion
+    // permission_handler_android compiles against SDK 37; compileSdk is backward compatible.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -46,4 +47,9 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    // NotificationCompat / ServiceCompat for the foreground service.
+    implementation("androidx.core:core-ktx:1.15.0")
 }
