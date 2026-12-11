@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.example.mock_location_simulator"
+    namespace = "com.hadifahriza.mock_location_simulator"
     // permission_handler_android compiles against SDK 37; compileSdk is backward compatible.
     compileSdk = 37
     ndkVersion = flutter.ndkVersion
@@ -17,7 +17,7 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.example.mock_location_simulator"
+        applicationId = "com.hadifahriza.mock_location_simulator"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

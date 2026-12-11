@@ -1,4 +1,4 @@
-package com.example.mock_location_simulator
+package com.hadifahriza.mock_location_simulator
 
 import android.content.Context
 import io.flutter.embedding.android.FlutterActivity

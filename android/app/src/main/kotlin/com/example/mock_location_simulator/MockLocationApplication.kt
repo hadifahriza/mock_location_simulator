@@ -1,4 +1,4 @@
-package com.example.mock_location_simulator
+package com.hadifahriza.mock_location_simulator
 
 import android.app.Application
 import io.flutter.embedding.engine.FlutterEngine

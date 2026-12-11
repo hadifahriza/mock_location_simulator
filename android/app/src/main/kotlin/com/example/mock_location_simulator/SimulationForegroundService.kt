@@ -1,4 +1,4 @@
-package com.example.mock_location_simulator
+package com.hadifahriza.mock_location_simulator
 
 import android.app.Service
 import android.content.Context
@@ -26,10 +26,10 @@ import androidx.core.content.ContextCompat
 class SimulationForegroundService : Service() {
 
     companion object {
-        const val ACTION_START = "com.example.mock_location_simulator.action.START"
-        const val ACTION_PAUSE = "com.example.mock_location_simulator.action.PAUSE"
-        const val ACTION_RESUME = "com.example.mock_location_simulator.action.RESUME"
-        const val ACTION_STOP = "com.example.mock_location_simulator.action.STOP"
+        const val ACTION_START = "com.hadifahriza.mock_location_simulator.action.START"
+        const val ACTION_PAUSE = "com.hadifahriza.mock_location_simulator.action.PAUSE"
+        const val ACTION_RESUME = "com.hadifahriza.mock_location_simulator.action.RESUME"
+        const val ACTION_STOP = "com.hadifahriza.mock_location_simulator.action.STOP"
         const val EXTRA_TITLE = "title"
         const val EXTRA_TEXT = "text"
 
